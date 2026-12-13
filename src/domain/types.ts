@@ -15,6 +15,13 @@ export type ServiceTask = {
   intervalKm: number;
 };
 
+/** Przebieg z jednego dnia tygodnia. */
+export type MileageDay = {
+  /** Krótka etykieta dnia, np. "Pn". */
+  label: string;
+  km: number;
+};
+
 /** Zadanie przeliczone względem aktualnego przebiegu. */
 export type ScheduledTask = ServiceTask & {
   dueAtKm: number;
