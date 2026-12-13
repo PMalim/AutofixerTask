@@ -8,6 +8,8 @@ Expo SDK 58 · React Native 0.88 · TypeScript · Android (Expo Go). Bez backend
 | --- | --- | --- |
 | <img src="docs/screenshots/home.png" width="240" alt="Ekran główny" /> | <img src="docs/screenshots/drawer.png" width="240" alt="Otwarty panel" /> | <img src="docs/screenshots/all-done.png" width="240" alt="Stan Wszystko na bieżąco" /> |
 
+Nagranie demo (44 s, Pixel 8): [demo-moje-auto.mp4](demo-moje-auto.mp4)
+
 ## Uruchomienie w emulatorze Androida (Windows)
 
 ### Wymagania
