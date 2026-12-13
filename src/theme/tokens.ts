@@ -1,24 +1,29 @@
 /**
- * Wspólne tokeny UI. Wartości wzięte z obecnego ekranu głównego.
- * Komponenty importują je stąd zamiast wpisywać liczby na sztywno.
+ * Wspólne tokeny UI. Komponenty importują je stąd zamiast wpisywać liczby na sztywno.
  */
 export { colors } from './colors';
 
-/** Odstępy w dp (siatka 4). */
+/** Odstępy w dp. */
 export const space = {
   xs: 4,
   sm: 8,
   md: 12,
+  card: 14,
   lg: 16,
+  pad: 18,
   xl: 20,
   xxl: 24,
   xxxl: 32,
 } as const;
 
+/** Marginesy ekranu: karty 16 dp, nagłówki i tekst 20 dp. */
+export const gutter = { card: 16, text: 20 } as const;
+
 export const radius = {
-  sm: 12,
-  md: 20,
-  lg: 28,
+  button: 12,
+  bigButton: 15,
+  card: 18,
+  sheet: 24,
   pill: 999,
 } as const;
 
@@ -26,22 +31,34 @@ export const radius = {
 export const touch = { min: 48 } as const;
 
 /**
- * Skala typografii. Font systemowy (Roboto na Androidzie).
- * Liczby (km) zawsze z fontVariant: ['tabular-nums'].
+ * Inter w czterech odmianach. Na Androidzie każda waga to osobna rodzina,
+ * więc nie ustawiamy fontWeight (system dorobiłby sztuczne pogrubienie).
  */
-export const type = {
-  display: { fontSize: 56, lineHeight: 60, fontWeight: '800', letterSpacing: -1.5 },
-  title1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.8 },
-  title2: { fontSize: 24, lineHeight: 30, fontWeight: '600' },
-  title3: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  body: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  callout: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
-  subhead: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
+export const font = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
 } as const;
 
-export const shadow = {
-  card: '0 12px 32px rgba(30, 58, 43, 0.28)',
-  surface: '0 1px 2px rgba(29, 27, 22, 0.06)',
+/** Skala typografii (rozmiar / wysokość linii w dp). Skalowanie tekstu systemu zostaje włączone. */
+export const type = {
+  largeTitle: { fontFamily: font.bold, fontSize: 34, lineHeight: 41, letterSpacing: -0.9 },
+  sheetTitle: { fontFamily: font.bold, fontSize: 25, lineHeight: 32, letterSpacing: -0.5 },
+  section: { fontFamily: font.bold, fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
+  title: { fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4 },
+  heroNumber: { fontFamily: font.bold, fontSize: 52, lineHeight: 60, letterSpacing: -1.8 },
+  heroPrefix: { fontFamily: font.medium, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 },
+  heroUnit: { fontFamily: font.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
+  weekTotal: { fontFamily: font.bold, fontSize: 31, lineHeight: 38, letterSpacing: -1 },
+  odometer: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  dueStrong: { fontFamily: font.bold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  button: { fontFamily: font.semibold, fontSize: 16, lineHeight: 22 },
+  bigButton: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 22 },
+  bodyStrong: { fontFamily: font.semibold, fontSize: 16, lineHeight: 22 },
+  secondary: { fontFamily: font.regular, fontSize: 15, lineHeight: 20 },
+  caption: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  eyebrow: { fontFamily: font.semibold, fontSize: 14, lineHeight: 18, letterSpacing: 1.2, textTransform: 'uppercase' },
+  value: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16 },
 } as const;

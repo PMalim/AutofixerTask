@@ -1,23 +1,24 @@
-import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/bottom-sheet';
-import { CarHeroCard } from '@/components/car-hero-card';
+import { CarHeader } from '@/components/car-header';
 import { CarSummary } from '@/components/car-summary';
+import { BarsIcon, ChevronUpIcon } from '@/components/icons';
 import { ServiceList } from '@/components/service-list';
-import { WeeklyMileageChart } from '@/components/weekly-mileage-chart';
 import { car, serviceTasks } from '@/data/car';
 import { weeklyMileage } from '@/data/mileage';
 import { tips } from '@/data/tips';
 import { pickTipIndex } from '@/domain/tips';
 import { useServiceTasks } from '@/hooks/use-service-tasks';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, space, touch, type } from '@/theme/tokens';
+import { colors, gutter, radius, space, type } from '@/theme/tokens';
 
-/** Wysokość dolnego przycisku + odstęp, żeby lista nie chowała się pod nim. */
-const FOOTER_SPACE = touch.min + 8 + space.lg * 2;
+const SUMMARY_BUTTON_HEIGHT = 60;
+const FOOTER_TOP = space.md;
+const FOOTER_BOTTOM = space.lg;
 /** Treść panelu wjeżdża chwilę po starcie sprężyny. */
 const SHEET_CONTENT_ENTER = FadeInDown.duration(260).delay(80);
 
@@ -29,6 +30,8 @@ export function HomeScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tipIndex, setTipIndex] = useState<number | null>(null);
   const lastTipIndex = useRef<number | null>(null);
+  const summaryButtonRef = useRef<ComponentRef<typeof View>>(null);
+  const [footerHeight, setFooterHeight] = useState(SUMMARY_BUTTON_HEIGHT + FOOTER_TOP + FOOTER_BOTTOM);
 
   const openSheet = useCallback(() => {
     if (sheetOpen) return;
@@ -39,7 +42,13 @@ export function HomeScreen() {
     haptics.sheetOpen();
   }, [sheetOpen]);
 
-  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+    // TalkBack: po zamknięciu fokus wraca na przycisk, który otworzył panel.
+    setTimeout(() => {
+      if (summaryButtonRef.current) AccessibilityInfo.sendAccessibilityEvent(summaryButtonRef.current, 'focus');
+    }, 100);
+  }, []);
 
   const onMarkDone = useCallback(
     (id: string) => {
@@ -51,66 +60,85 @@ export function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingTop: insets.top + space.xl,
-          paddingBottom: insets.bottom + FOOTER_SPACE + space.lg,
-          paddingLeft: insets.left + space.xl,
-          paddingRight: insets.right + space.xl,
-          gap: space.xxl,
-        }}
-      >
-        <CarHeroCard car={car} next={next} remainingCount={pending.length} onReset={reset} />
-        <ServiceList tasks={pending} onMarkDone={onMarkDone} />
-      </ScrollView>
-
-      {/* Przycisk w strefie kciuka, nad paskiem gestów systemu. */}
+      {/* Przy otwartym panelu tło jest ukryte przed czytnikiem ekranu. */}
       <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingBottom: insets.bottom + space.lg,
-          paddingHorizontal: insets.left + space.xl,
-          alignItems: 'flex-end',
-        }}
+        style={{ flex: 1 }}
+        importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={sheetOpen}
       >
-        <Pressable
-          onPress={openSheet}
-          accessibilityRole="button"
-          accessibilityLabel="Podsumowanie auta"
-          accessibilityHint="Otwiera panel ze zdjęciem, przebiegiem i wskazówką"
-          android_ripple={{ color: 'rgba(255, 255, 255, 0.18)' }}
-          style={{
-            minHeight: touch.min + 8,
-            paddingHorizontal: space.xxl,
-            justifyContent: 'center',
-            borderRadius: radius.pill,
-            borderCurve: 'continuous',
-            overflow: 'hidden',
-            backgroundColor: colors.ink,
-            boxShadow: '0 8px 24px rgba(29, 27, 22, 0.28)',
+        <ScrollView
+          style={{ flex: 1 }}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{
+            paddingTop: insets.top + space.xl,
+            // Lista kończy się nad przyklejonym przyciskiem i dolnym insetem.
+            paddingBottom: footerHeight + space.lg,
+            paddingLeft: insets.left + gutter.card,
+            paddingRight: insets.right + gutter.card,
+            gap: space.xxxl,
           }}
         >
-          <Text style={{ ...type.callout, color: colors.background }}>Podsumowanie auta</Text>
-        </Pressable>
+          <CarHeader car={car} />
+          <ServiceList tasks={pending} onMarkDone={onMarkDone} onReset={reset} />
+        </ScrollView>
+
+        {/* Tło pod paskiem stanu, żeby przewijana treść nie wchodziła pod zegar i ikony. */}
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.background }}
+        />
+
+        {/* Przycisk w strefie kciuka, nad dolną strefą systemu. */}
+        <View
+          onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            paddingTop: FOOTER_TOP,
+            paddingBottom: insets.bottom + FOOTER_BOTTOM,
+            paddingLeft: insets.left + gutter.card,
+            paddingRight: insets.right + gutter.card,
+            backgroundColor: colors.background,
+          }}
+        >
+          <Pressable
+            ref={summaryButtonRef}
+            onPress={openSheet}
+            accessibilityRole="button"
+            accessibilityLabel="Podsumowanie auta"
+            accessibilityHint="Otwiera panel z przebiegiem, najbliższym serwisem i wskazówką"
+            android_ripple={{ color: 'rgba(17, 17, 20, 0.08)' }}
+            style={{
+              minHeight: SUMMARY_BUTTON_HEIGHT,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.lg,
+              paddingHorizontal: space.xl,
+              paddingVertical: space.sm,
+              borderRadius: radius.bigButton,
+              borderCurve: 'continuous',
+              borderWidth: 1,
+              borderColor: colors.hairline,
+              overflow: 'hidden',
+              backgroundColor: colors.surface,
+            }}
+          >
+            <BarsIcon size={22} />
+            <Text style={{ ...type.bigButton, color: colors.ink, flex: 1 }}>Podsumowanie auta</Text>
+            <ChevronUpIcon />
+          </Pressable>
+        </View>
       </View>
 
       {sheetOpen && tipIndex !== null && (
-        <BottomSheet
-          onCloseStart={haptics.sheetClose}
-          onClosed={closeSheet}
-          accessibilityLabel="Panel: podsumowanie auta"
-        >
-          <Animated.View entering={reduceMotion ? undefined : SHEET_CONTENT_ENTER}>
-            <CarSummary car={car} tip={tips[tipIndex]}>
-              <WeeklyMileageChart data={weeklyMileage} unit="km" />
-            </CarSummary>
-          </Animated.View>
+        <BottomSheet title="Podsumowanie auta" onCloseStart={haptics.sheetClose} onClosed={closeSheet}>
+          {(close) => (
+            <Animated.View entering={reduceMotion ? undefined : SHEET_CONTENT_ENTER}>
+              <CarSummary car={car} next={next} mileage={weeklyMileage} tip={tips[tipIndex]} onClose={close} />
+            </Animated.View>
+          )}
         </BottomSheet>
       )}
     </View>

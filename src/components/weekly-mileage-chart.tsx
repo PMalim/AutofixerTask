@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -14,9 +14,9 @@ import Animated, {
 
 import { formatKm } from '@/domain/service';
 import type { MileageDay } from '@/domain/types';
-import { colors, radius, space, type } from '@/theme/tokens';
+import { colors, font, space, type } from '@/theme/tokens';
 
-/** KONTRAKT (nie zmieniać bez uzgodnienia): wykres słupkowy w drawerze. */
+/** Wykres słupkowy tygodnia: wartość nad słupkiem, dzień pod nim, wyróżniony dzień na czerwono. */
 export type WeeklyMileageChartProps = {
   /** 7 dni, od najstarszego do dzisiaj. */
   data: MileageDay[];
@@ -26,42 +26,47 @@ export type WeeklyMileageChartProps = {
   highlightIndex?: number;
 };
 
-/** Wysokość pola wykresu: etykieta wartości + odstęp + słupek. */
-const PLOT_HEIGHT = 156;
-const VALUE_LABEL_HEIGHT = type.footnote.lineHeight;
-const MAX_BAR_HEIGHT = PLOT_HEIGHT - VALUE_LABEL_HEIGHT - space.xs;
+/** Ok. 187 dp na siedem kolumn (szerokość ustala rodzic). */
+export const CHART_WIDTH = 187;
+const MAX_BAR_HEIGHT = 108;
 /** Każdy niezerowy dzień ma widoczny słupek, nawet obok dużego outliera. */
 const MIN_BAR_HEIGHT = 4;
-const BAR_MAX_WIDTH = 40;
+const BAR_WIDTH = 13;
+const BAR_CORNER = 4;
 const ZERO_STUB_HEIGHT = 2;
 
 const GROW_DURATION = 360;
 const GROW_STAGGER = 40;
 
-/** "w piątek", "we wtorek" — do etykiety dostępności. */
-const DAY_PHRASE: Record<string, string> = {
-  pn: 'w poniedziałek',
-  wt: 'we wtorek',
-  śr: 'w środę',
-  cz: 'w czwartek',
-  pt: 'w piątek',
-  sb: 'w sobotę',
-  nd: 'w niedzielę',
+const DAY_NAME: Record<string, string> = {
+  pn: 'poniedziałek',
+  wt: 'wtorek',
+  śr: 'środa',
+  cz: 'czwartek',
+  pt: 'piątek',
+  sb: 'sobota',
+  nd: 'niedziela',
 };
 
 function safeKm(km: number): number {
   return Number.isFinite(km) && km > 0 ? km : 0;
 }
 
-function dayPhrase(label: string): string {
-  return DAY_PHRASE[label.trim().toLowerCase()] ?? `(${label})`;
+function dayName(label: string): string {
+  return DAY_NAME[label.trim().toLowerCase()] ?? label;
+}
+
+/** Suma tygodnia odporna na brakujące i ujemne wartości. */
+export function weeklyTotal(data: MileageDay[]): number {
+  return data.reduce((sum, d) => sum + safeKm(d.km), 0);
 }
 
 export function WeeklyMileageChart({ data, unit = 'km', highlightIndex }: WeeklyMileageChartProps) {
+  // Etykiety wartości rosną z pismem systemu, więc pole wykresu też.
+  const { fontScale } = useWindowDimensions();
+  const plotHeight = MAX_BAR_HEIGHT + Math.ceil(type.value.lineHeight * fontScale) + space.xs;
   const values = data.map((d) => safeKm(d.km));
-  const total = values.reduce((sum, km) => sum + km, 0);
   const max = values.reduce((m, km) => Math.max(m, km), 0);
-  const maxIndex = values.indexOf(max);
 
   const lastIndex = data.length - 1;
   const highlight =
@@ -69,84 +74,53 @@ export function WeeklyMileageChart({ data, unit = 'km', highlightIndex }: Weekly
       ? highlightIndex
       : lastIndex;
 
+  // Czytnik dostaje wszystkie dni z kilometrami, nie tylko obraz.
   const accessibilityLabel =
     data.length === 0
       ? 'Brak danych o przebiegu w tym tygodniu'
-      : [
-          `Przebieg w tym tygodniu: ${formatKm(total)} ${unit}`,
-          max > 0 ? `najwięcej ${dayPhrase(data[maxIndex].label)} ${formatKm(max)} ${unit}` : null,
-          highlight >= 0 && highlight !== maxIndex
-            ? `dziś ${formatKm(values[highlight])} ${unit}`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(', ');
+      : `Przebieg dzienny, kilometry: ${data
+          .map((d, i) => `${dayName(d.label)} ${formatKm(values[i])}${i === highlight ? ' (dziś)' : ''}`)
+          .join(', ')}`;
 
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={accessibilityLabel}
-      style={{ gap: space.md }}
-    >
-      {/* Nagłówek: suma tygodnia + jednostka wykresu */}
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm }}>
-        <Text style={{ ...type.subhead, color: colors.inkMuted, flexShrink: 1, fontVariant: ['tabular-nums'] }}>
-          <Text style={{ ...type.title3, color: colors.ink }}>
-            {formatKm(total)} {unit}
-          </Text>
-          {' w tym tygodniu'}
-        </Text>
-        <Text style={{ ...type.footnote, color: colors.inkMuted }}>{unit} / dzień</Text>
+    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel} style={{ gap: space.xs }}>
+      <Text style={{ ...type.caption, color: colors.inkMuted, textAlign: 'right' }}>{unit} / dzień</Text>
+
+      <View
+        style={{
+          height: plotHeight,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          borderBottomWidth: StyleSheet.hairlineWidth * 3,
+          borderBottomColor: colors.hairline,
+        }}
+      >
+        {values.map((km, i) => {
+          // max === 0 (tydzień bez jazdy): same zera, bez dzielenia przez zero.
+          const barHeight = km > 0 && max > 0 ? Math.max(MIN_BAR_HEIGHT, Math.round((km / max) * MAX_BAR_HEIGHT)) : 0;
+          return <Bar key={`${i}-${data[i].label}`} index={i} km={km} height={barHeight} highlighted={i === highlight} />;
+        })}
       </View>
 
-      <View style={{ gap: space.sm }}>
-        {/* Słupki */}
-        <View
-          style={{
-            height: PLOT_HEIGHT,
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            borderBottomWidth: StyleSheet.hairlineWidth * 2,
-            borderBottomColor: colors.hairline,
-          }}
-        >
-          {values.map((km, i) => {
-            const barHeight =
-              km > 0 && max > 0 ? Math.max(MIN_BAR_HEIGHT, Math.round((km / max) * MAX_BAR_HEIGHT)) : 0;
-            return (
-              <Bar
-                key={`${i}-${data[i].label}`}
-                index={i}
-                km={km}
-                height={barHeight}
-                highlighted={i === highlight}
-              />
-            );
-          })}
-        </View>
-
-        {/* Etykiety dni */}
-        <View style={{ flexDirection: 'row' }}>
-          {data.map((d, i) => {
-            const highlighted = i === highlight;
-            return (
+      <View style={{ flexDirection: 'row', paddingTop: space.xs }}>
+        {data.map((d, i) => {
+          const highlighted = i === highlight;
+          return (
+            <View key={`${i}-${d.label}`} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
               <Text
-                key={`${i}-${d.label}`}
                 numberOfLines={1}
                 style={{
-                  ...type.footnote,
-                  flex: 1,
-                  textAlign: 'center',
+                  ...type.caption,
+                  fontFamily: highlighted ? font.bold : font.regular,
                   color: highlighted ? colors.ink : colors.inkMuted,
-                  fontWeight: highlighted ? '700' : '400',
                 }}
               >
                 {d.label}
               </Text>
-            );
-          })}
-        </View>
+              {highlighted && <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: colors.accent }} />}
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -191,20 +165,14 @@ function Bar({ index, km, height, highlighted }: BarProps) {
     opacity: interpolate(progress.get(), [0.5, 1], [0, 1], Extrapolation.CLAMP),
   }));
 
-  const corner = Math.min(radius.sm, height / 2);
+  const corner = Math.min(BAR_CORNER, height / 2);
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: space.xs }}>
       <Animated.Text
         numberOfLines={1}
         style={[
-          {
-            ...type.footnote,
-            height: VALUE_LABEL_HEIGHT,
-            color: highlighted ? colors.ink : colors.inkMuted,
-            fontWeight: highlighted ? '700' : '400',
-            fontVariant: ['tabular-nums'],
-          },
+          { ...type.value, color: colors.ink, fontVariant: ['tabular-nums'] },
           labelStyle,
         ]}
       >
@@ -214,8 +182,7 @@ function Bar({ index, km, height, highlighted }: BarProps) {
       {height > 0 ? (
         <View
           style={{
-            width: '64%',
-            maxWidth: BAR_MAX_WIDTH,
+            width: BAR_WIDTH,
             height,
             overflow: 'hidden',
             borderTopLeftRadius: corner,
@@ -224,21 +191,14 @@ function Bar({ index, km, height, highlighted }: BarProps) {
           }}
         >
           <Animated.View
-            style={[
-              {
-                flex: 1,
-                backgroundColor: highlighted ? colors.accent : colors.cardInkMuted,
-              },
-              barStyle,
-            ]}
+            style={[{ flex: 1, backgroundColor: highlighted ? colors.accent : colors.ink }, barStyle]}
           />
         </View>
       ) : (
         // Dzień bez jazdy: cienka kreska, żeby kolumna nie wyglądała na brakującą.
         <View
           style={{
-            width: '64%',
-            maxWidth: BAR_MAX_WIDTH,
+            width: BAR_WIDTH,
             height: ZERO_STUB_HEIGHT,
             borderRadius: ZERO_STUB_HEIGHT / 2,
             backgroundColor: colors.hairline,
